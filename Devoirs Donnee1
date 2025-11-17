@@ -1,0 +1,81 @@
+-- 1. Création de la base et sélection
+CREATE DATABASE IF NOT EXISTS company;
+USE company;
+
+-- 2. Table Team
+CREATE TABLE Team (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(50) NOT NULL
+)
+
+CREATE TABLE Employee (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  first_name VARCHAR(100) NOT NULL,
+  last_name VARCHAR(100) NOT NULL,
+  contract_type VARCHAR(50),
+  salary INT,
+  team_id INT DEFAULT NULL,
+  CONSTRAINT fk_employee_team
+    FOREIGN KEY (team_id) REFERENCES Team(id)
+    ON DELETE SET NULL
+    ON UPDATE CASCADE
+)
+
+CREATE TABLE `Leave` (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  employee_id INT NOT NULL,
+  start_date DATE NOT NULL,
+  end_date DATE NOT NULL,
+  CONSTRAINT fk_leave_employee
+    FOREIGN KEY (employee_id) REFERENCES Employee(id)
+    ON DELETE CASCADE
+    ON UPDATE CASCADE,
+  CHECK (start_date <= end_date)
+)
+
+CREATE INDEX idx_leave_dates ON `Leave` (start_date, end_date);
+CREATE INDEX idx_employee_team ON Employee (team_id);
+
+SELECT id, first_name, last_name
+FROM Employee
+WHERE team_id IS NULL;
+
+
+SELECT e.id, e.first_name, e.last_name
+FROM Employee e
+LEFT JOIN `Leave` l ON e.id = l.employee_id
+WHERE l.id IS NULL;
+
+
+SELECT contract_type,
+       COUNT(*) AS nb_employes
+FROM Employee
+GROUP BY contract_type;
+
+
+SELECT COUNT(DISTINCT l.employee_id) AS nb_en_conge_aujourdhui
+FROM `Leave` l
+WHERE CURDATE() BETWEEN l.start_date AND l.end_date;
+
+
+SELECT DISTINCT e.id, e.first_name, e.last_name, t.name AS team_name
+FROM Employee e
+JOIN `Leave` l ON e.id = l.employee_id
+LEFT JOIN Team t ON e.team_id = t.id
+WHERE CURDATE() BETWEEN l.start_date AND l.end_date;
+
+
+
+INSERT INTO Team (name) VALUES ('Dev'), ('RH'), ('Marketing');
+
+INSERT INTO Employee (first_name, last_name, contract_type, salary, team_id)
+VALUES
+  ('Alice', 'Dupont', 'CDI', 3000, 1),
+  ('Bob', 'Martin', 'CDD', 2200, NULL),
+  ('Celine', 'Roux', 'CDI', 3200, 2);
+
+-- Congés : Alice en congé la semaine en cours, Céline a eu un congé passé
+INSERT INTO `Leave` (employee_id, start_date, end_date)
+VALUES
+  (1, '2025-11-15', '2025-11-21'),
+  (3, '2025-06-01', '2025-06-10');
